@@ -256,6 +256,15 @@ button,select{background:linear-gradient(#2b3a3c,#172426);border-color:#000a;box
 .painel label.check{display:flex;gap:8px;align-items:center;font-size:16px}.check input{width:22px;height:22px}
 .esc-estado{font:700 22px/1 system-ui,sans-serif;padding:8px 16px;border-radius:8px;background:#ffd777;color:#221500;min-width:150px;text-align:center}.esc-estado.sem{background:#26302f;color:#cfd6d6}
 .pedal.destaque{outline:3px solid #ffd777;outline-offset:5px}
+/* tutorial: o foco escurece o resto sem bloquear o toque no botão destacado */
+#tutFoco{position:fixed;z-index:70;border-radius:10px;border:3px solid var(--ambar);box-shadow:0 0 0 200vmax #0a1719b8;pointer-events:none}
+#tutFoco.nada{border:0;width:0!important;height:0!important}
+#tutCartao{position:fixed;z-index:71;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 20px));max-height:62vh;overflow:auto;background:var(--creme);color:#1c2b2c;border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px #000a}
+#tutCartao h2{font:400 21px/1.15 var(--f-nome);margin:2px 0 6px}#tutCartao p{font-size:19px;line-height:1.3}
+#tutConta{font-size:16px;font-weight:600;color:#4d5a55}
+.tut-bt{display:flex;gap:8px;margin-top:12px}.tut-bt button{min-height:46px;background:#1c2b2c;color:var(--creme)}
+.tut-bt #tutSai{background:none;border-color:#1c2b2c66;color:#1c2b2c;box-shadow:none;margin-right:auto}.tut-bt #tutVai{background:var(--ambar);border-color:var(--ambar);color:#2a1a02;font-weight:700;min-width:104px}
+@media (max-height:500px) and (orientation:landscape){#tutCartao{width:min(330px,46vw);max-height:calc(100vh - 20px);left:auto;right:10px;transform:none}#tutCartao.esq{right:auto;left:10px}#tutCartao p{font-size:17px}}
 dialog textarea{width:100%;font:13px/1.3 ui-monospace,monospace;margin-top:4px}
 dialog label{display:block;margin-top:12px}
 </style>
@@ -282,6 +291,7 @@ dialog label{display:block;margin-top:12px}
     <button id="btEscola" aria-expanded="false" aria-controls="escola">Conhecer pedais</button>
     <button id="btPalco">Modo palco</button>
     <button id="btAjuda">Como ligar</button>
+    <button id="btTut">Tutorial</button>
   </header>
 
   <div class="barra">
@@ -380,6 +390,11 @@ dialog label{display:block;margin-top:12px}
   </div>
   <div id="pl-painel" hidden><div class="pl-caixa"><strong id="pl-pnome"></strong><div class="botoes" id="pl-knobs"></div><button id="pl-fecha" class="primario">Fechar</button></div></div>
 </div>
+<div id="tutFoco" hidden aria-hidden="true"></div>
+<section id="tutCartao" hidden role="dialog" aria-labelledby="tutTit" aria-describedby="tutTxt">
+  <span id="tutConta"></span><h2 id="tutTit"></h2><p id="tutTxt"></p>
+  <div class="tut-bt"><button id="tutSai">Sair</button><button id="tutVolta">Voltar</button><button id="tutVai">Próximo</button></div>
+</section>
 <dialog id="ajuda" aria-labelledby="tAjuda">
   <h2 id="tAjuda">Como ligar a guitarra</h2>
   <ol>
@@ -870,7 +885,7 @@ let slimPosto=null;
 async function poeSlim(){const q=slim();if(!namNo||!motor?.namId||slimPosto===q)return;slimPosto=q;try{await namNo.fala({type:'set-slim-size',slimSize:q})}catch{slimPosto=null}}
 function reabre(msg){grava('-atual',S);grava('-recado',msg);location.reload()}
 {const r=le('-recado','');if(r){grava('-recado','');setTimeout(()=>avisa(r,0),500)}}
-function diag(){const v=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';$('diag').textContent='Para suporte: versão 1.1, navegador '+v+', nível '+nv()+(ctx?', '+ctx.sampleRate+' Hz, reserva '+Math.round((ctx.baseLatency||0)*1000)+' ms, ritmo '+Math.round(folgaMin*100)+'%, falhas '+falhas:'')}
+function diag(){const v=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';$('diag').textContent='Para suporte: versão 1.2, navegador '+v+', nível '+nv()+(ctx?', '+ctx.sampleRate+' Hz, reserva '+Math.round((ctx.baseLatency||0)*1000)+' ms, ritmo '+Math.round(folgaMin*100)+'%, falhas '+falhas:'')}
 /* O relógio do som atrasa em relação ao do aparelho quando a conta não cabe no tempo. */
 let vg=null,vgIni=0;
 function vigia(){
@@ -1102,6 +1117,38 @@ function ligaPalco(){
   $('pl-vol').oninput=e=>{S.volume=+e.target.value;$('volume').value=S.volume;mudou()};$('pl-fecha').onclick=fechaPainel;
   const gira=()=>{if(deitado()){if(!plDispensado)abrePalco()}else if(innerHeight>innerWidth){plDispensado=false;if(!plManual&&!$('palco').hidden)fechaPalco()}};
   addEventListener('resize',gira);matchMedia('(orientation: landscape) and (max-height: 500px)').addEventListener?.('change',gira);gira();setTimeout(gira,400)}
+/* ============ TUTORIAL ============ */
+const TUT=[
+  [null,'Bem-vindo à pedaleira','Em poucos passos você aprende o principal. Pode tocar nos botões destacados enquanto lê. Comece com o volume baixo.'],
+  ['exemplo','Ouça sem ligar nada','Toque em Ouvir exemplo. Uma guitarra começa a tocar e você testa os sons com ela. Toque de novo para parar.'],
+  ['preset','Troque o timbre','Cada timbre já vem com pedais e amplificador combinados. Use as setas ‹ e › e ouça a diferença.'],
+  ['p-od','Ligue um pedal','Toque no botão grande de baixo para ligar e desligar. Luz acesa é pedal ligado. Para mudar o som, arraste os botões redondos: para cima aumenta, para baixo diminui.'],
+  ['amp','Escolha o amplificador','Ele muda bastante o som. Troque pelas setas ou pelo nome, e gire os botões do mesmo jeito que nos pedais.'],
+  ['btEscola','Aprenda o que cada pedal faz','Em Conhecer pedais, escolha um pedal e compare o som com ele e sem ele.'],
+  ['gravar','Grave um loop','Toque em Gravar loop, espere a contagem e toque. O trecho fica repetindo. Grave de novo para somar outra camada. Dá para testar com o exemplo tocando.'],
+  ['ligar','Ligue a sua guitarra','Guitarra na placa de som, placa no aparelho e fone na placa. Toque em Ligar guitarra e permita o microfone: é por ele que o som da guitarra entra. Os detalhes estão em Como ligar.'],
+  ['btAfinador','Afine','Com a guitarra ligada, abra o Afinador e toque uma corda por vez.'],
+  ['btPalco','Na hora de tocar','O Modo palco deixa os pedais grandes. Toque para ligar e segure para abrir os botões. No celular, ele abre sozinho quando você deita o aparelho.'],
+  ['salvar','Guarde o seu som','Gostou de um ajuste? Toque em Salvar timbre e dê um nome. Para rever estas dicas, toque em Tutorial, no alto da tela.']];
+let tutN=-1,tutTm=0;
+function tutPosa(){
+  const c=$('tutCartao'),f=$('tutFoco'),some=!$('palco').hidden;c.hidden=f.hidden=some;if(some)return;
+  const e=TUT[tutN][0]&&$(TUT[tutN][0]);f.classList.toggle('nada',!e);if(!e){f.style.left=f.style.top='50%';return}
+  const r=e.getBoundingClientRect();c.classList.toggle('esq',r.left+r.width/2>innerWidth/2);
+  for(const [k,v] of [['left',r.left-6],['top',r.top-6],['width',r.width+12],['height',r.height+12]]){const p=Math.round(v)+'px';if(f.style[k]!==p)f.style[k]=p}}
+function tutPasso(n){
+  tutN=n;const [id,a,b]=TUT[n],c=$('tutCartao');
+  $('tutConta').textContent=n?n+' de '+(TUT.length-1):'';$('tutTit').textContent=a;$('tutTxt').textContent=b;
+  $('tutSai').textContent=n?'Sair':'Agora não';$('tutSai').hidden=n===TUT.length-1;$('tutVolta').hidden=!n;$('tutVai').textContent=!n?'Começar':n===TUT.length-1?'Concluir':'Próximo';
+  tutPosa();c.scrollTop=0;document.body.style.paddingBottom=c.offsetHeight+20+'px';
+  const e=id&&$(id);if(e){const r=e.getBoundingClientRect(),cabe=innerHeight-(deitado()?0:c.offsetHeight+20);scrollTo(0,Math.max(0,r.top+scrollY-Math.max(14,(cabe-r.height)/2)))}
+  tutPosa();$('tutVai').focus({preventScroll:true})}
+function tutAbre(){if(!$('palco').hidden){plManual=false;fechaPalco()}plDispensado=true;clearInterval(tutTm);tutTm=setInterval(tutPosa,150);tutPasso(0)}
+function tutFecha(){clearInterval(tutTm);tutN=-1;grava('-tutorial',true);$('tutCartao').hidden=$('tutFoco').hidden=true;document.body.style.paddingBottom='';if(deitado()){plDispensado=false;abrePalco()}else scrollTo(0,0)}
+function ligaTutorial(){
+  $('btTut').onclick=tutAbre;$('tutSai').onclick=tutFecha;$('tutVolta').onclick=()=>tutPasso(tutN-1);$('tutVai').onclick=()=>tutN===TUT.length-1?tutFecha():tutPasso(tutN+1);
+  addEventListener('scroll',()=>{if(tutN>=0)tutPosa()},{passive:true});addEventListener('keydown',e=>{if(e.key==='Escape'&&tutN>=0&&!document.querySelector('dialog[open]'))tutFecha()});
+  if(!le('-tutorial',false))setTimeout(tutAbre,500)}
 /* ============ CONHECER OS PEDAIS ============ */
 const ESCOLA={
   comp:['s-ritmo','Segura o volume: a nota fraca sobe, a forte desce, e o som dura mais.','Compare as palhetadas fracas com as fortes: com ele ficam no mesmo volume, e o ataque fica estalado. Sustain alto é o funk e o country.',{sustain:6}],
@@ -1163,7 +1210,7 @@ function ligaExtras(){
 }
 function inicia(d){S=valida(funde(inicial(),d?.S||le('-atual',null)));
   /* 25/12/2026: o exemplo inicial passou a ser o Dedilhado gravado (aprovado); troca uma vez quem ainda estava na Strato sintetizada */
-  if(!le('-exemploGravado',false)){if(S.riff==='st-dedilhado'){S.riff='s-dedilhado';S.bpm=90}grava('-exemploGravado',true)}if(S.cab.id==='ir')S.cab.id='412';desenha();liga();ligaExtras();pintaLoop();ligaPalco();window.claude?.hot?.snapshot?.(()=>({S}))}
+  if(!le('-exemploGravado',false)){if(S.riff==='st-dedilhado'){S.riff='s-dedilhado';S.bpm=90}grava('-exemploGravado',true)}if(S.cab.id==='ir')S.cab.id='412';desenha();liga();ligaExtras();pintaLoop();ligaPalco();ligaTutorial();window.claude?.hot?.snapshot?.(()=>({S}))}
 window.claude?.hot?.ready?window.claude.hot.ready(inicia):inicia(window.claude?.hot?.data);
 </script>
 </body>
