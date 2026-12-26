@@ -265,6 +265,17 @@ button,select{background:linear-gradient(#2b3a3c,#172426);border-color:#000a;box
 .tut-bt{display:flex;gap:8px;margin-top:12px}.tut-bt button{min-height:46px;background:#1c2b2c;color:var(--creme)}
 .tut-bt #tutSai{background:none;border-color:#1c2b2c66;color:#1c2b2c;box-shadow:none;margin-right:auto}.tut-bt #tutVai{background:var(--ambar);border-color:var(--ambar);color:#2a1a02;font-weight:700;min-width:104px}
 @media (max-height:500px) and (orientation:landscape){#tutCartao{width:min(330px,46vw);max-height:calc(100vh - 20px);left:auto;right:10px;transform:none}#tutCartao.esq{right:auto;left:10px}#tutCartao p{font-size:17px}}
+#entraSai:not([hidden]){display:grid;gap:12px;align-items:start}
+#entraSai>*{min-width:0}
+.es-chaves{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.es-chaves button{min-height:76px;display:grid;gap:4px;place-content:center;text-align:center;font-size:19px;font-weight:700;line-height:1.15}
+.es-chaves small{font-weight:500;font-size:14px;line-height:1.25}
+.es-chaves button[aria-pressed=true]{background:#ffd777;color:#221500;box-shadow:0 0 0 3px #fff6}
+.es-chaves canvas{display:block;width:100%;height:44px}
+.es-via{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;list-style:none;margin:0;padding:0;font-size:15px}
+.es-via li{padding:6px 11px;border-radius:8px;background:#ffd777;color:#221500;font-weight:600;transition:opacity .2s}
+.es-via i{font-style:normal;color:var(--creme2)}
+.es-via li.fora{background:transparent;color:var(--creme2);box-shadow:inset 0 0 0 1px var(--creme2);opacity:.55;text-decoration:line-through}
 dialog textarea{width:100%;font:13px/1.3 ui-monospace,monospace;margin-top:4px}
 dialog label{display:block;margin-top:12px}
 </style>
@@ -288,6 +299,7 @@ dialog label{display:block;margin-top:12px}
     <div class="medidor"><span class="fino">Sinal</span><div class="trilho" id="trilho"><i id="nivel"></i></div></div>
     <button id="btAfinador" class="empurra" aria-pressed="false">Afinador</button>
     <button id="btPlaca" aria-expanded="false" aria-controls="placa">Placa</button>
+    <button id="btES" aria-expanded="false" aria-controls="entraSai">Entra e sai</button>
     <button id="btEscola" aria-expanded="false" aria-controls="escola">Conhecer pedais</button>
     <button id="btPalco">Modo palco</button>
     <button id="btAjuda">Como ligar</button>
@@ -319,6 +331,18 @@ dialog label{display:block;margin-top:12px}
     <button id="medir">Medir atraso real</button>
     <p class="fino" id="medida" role="status" style="flex:1 1 320px">Para medir, ligue a guitarra, depois um cabo da saída da placa até a entrada, ou encoste o fone no microfone.</p>
     <p class="fino" id="diag" style="flex:1 1 320px"></p>
+  </section>
+
+  <section class="painel" id="entraSai" hidden aria-label="Entra e sai: o som antes e depois da pedaleira">
+    <p class="fino" style="margin:0">Guitarra de verdade, gravada direto do cabo, sem pedal e sem amplificador. É assim que o som da sua guitarra entra aqui. Escolha um som e compare o que entra com o que sai.</p>
+    <div class="esc-lista" id="esLista"></div>
+    <div class="es-chaves">
+      <button id="esEntra" aria-pressed="false" disabled><span>O que entra</span><small>Só a guitarra</small><canvas id="esOnda0" width="300" height="44" aria-hidden="true"></canvas></button>
+      <button id="esSaida" aria-pressed="false" disabled><span>O que sai</span><small>Com pedais e amplificador</small><canvas id="esOnda1" width="300" height="44" aria-hidden="true"></canvas></button></div>
+    <ul class="es-via" id="esVia" aria-label="Caminho do som"></ul>
+    <p class="fino" id="esDica" style="margin:0">Dica: escolha outro timbre na lista principal com a gravação tocando. A guitarra que entra é a mesma, e o som que sai muda.</p>
+    <div class="esc-acoes"><label class="check"><input type="checkbox" id="esAuto" checked> Alternar sozinho a cada 5 segundos</label>
+      <button id="esFica">Ficar com este timbre</button><button id="esSair">Voltar ao meu timbre</button></div>
   </section>
 
   <section class="painel" id="escola" hidden aria-label="Conhecer os pedais">
@@ -555,7 +579,7 @@ class Motor{
     for(const id in PEDAIS)this.ped[id]=this['mk_'+id]();
     this.mkGuitarra();
     this.mkAmp();this.mkReal();this.mkCaixa();
-    this.volume=G(.5);
+    this.volume=G(.5);this.fim=G(1);this.molhado=G(1);this.seco=G(0);this.fim.connect(this.molhado);this.molhado.connect(this.volume);this.seco.connect(this.volume);this.poeSeco=this.ramo(this.entrada,this.seco,250);
     const teto=this.shape(x=>{const a=Math.abs(x),l=.75;return a<l?x:Math.sign(x)*(l+(1-l)*Math.tanh((a-l)/(1-l)))},6,false);
     this.volume.connect(teto.in);this.saida=teto.out;
   }
@@ -724,8 +748,10 @@ class Motor{
     /* o gate também recebe modulação, mas só a saída dele é religada */
     this.gate.disconnect();
     for(let i=0;i<fila.length-1;i++)fila[i].out.connect(fila[i+1].in);
-    this.caixa.out.connect(this.volume);if(this.tomada)this.caixa.out.connect(this.tomada);
+    this.caixa.out.connect(this.fim);if(this.tomada)this.caixa.out.connect(this.tomada);
   }
+  /* v>0: ouve a guitarra crua, com esse ganho; 0: ouve a pedaleira */
+  ouveSeco(v,m=1){if(v>0)this.poeSeco(true);this.p(this.molhado.gain,v>0?0:m,.02);this.p(this.seco.gain,v,.02);if(!(v>0))this.poeSeco(false)}
   setGate(k){const on=k>0;this.p(this.gate.gain,on?0:1);this.p(this.gateMod.gain,on?1:0);this.p(this.gateSens.gain,on?.5/expo(k,.0008,.05):0)}
   setQualidade(q){this.qualidade=q;this.dist.forEach(w=>w.oversample=q)}
   aplica(s){
@@ -885,7 +911,7 @@ let slimPosto=null;
 async function poeSlim(){const q=slim();if(!namNo||!motor?.namId||slimPosto===q)return;slimPosto=q;try{await namNo.fala({type:'set-slim-size',slimSize:q})}catch{slimPosto=null}}
 function reabre(msg){grava('-atual',S);grava('-recado',msg);location.reload()}
 {const r=le('-recado','');if(r){grava('-recado','');setTimeout(()=>avisa(r,0),500)}}
-function diag(){const v=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';$('diag').textContent='Para suporte: versão 1.2, navegador '+v+', nível '+nv()+(ctx?', '+ctx.sampleRate+' Hz, reserva '+Math.round((ctx.baseLatency||0)*1000)+' ms, ritmo '+Math.round(folgaMin*100)+'%, falhas '+falhas:'')}
+function diag(){const v=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';$('diag').textContent='Para suporte: versão 1.3, navegador '+v+', nível '+nv()+(ctx?', '+ctx.sampleRate+' Hz, reserva '+Math.round((ctx.baseLatency||0)*1000)+' ms, ritmo '+Math.round(folgaMin*100)+'%, falhas '+falhas:'')}
 /* O relógio do som atrasa em relação ao do aparelho quando a conta não cabe no tempo. */
 let vg=null,vgIni=0;
 function vigia(){
@@ -967,13 +993,13 @@ const chaveRt=()=>'-rt-'+(fluxo?.getAudioTracks()[0]?.label||'padrao');let rtMed
 /* ============ ÁUDIO ============ */
 async function acorda(){
   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:RESERVA[nv()]});motor=new Motor(ctx);motor.aplica(S);ctx.audioWorklet?.addModule('pedais-worklet.js').then(()=>motor.poeWorklet()).catch(()=>{});motor.saida.connect(ctx.destination);busB=ctx.createGain();busB.gain.value=Math.pow(S.batVol/10,1.5);busB.connect(motor.volume);
-    anEnt=ctx.createAnalyser();anEnt.fftSize=4096;motor.entrada.connect(anEnt);if(irPend){motor.setIR(await ctx.decodeAudioData(irPend.slice(0)));motor.aplica(S)}mudou();laco()}
+    anEnt=ctx.createAnalyser();anEnt.fftSize=4096;motor.entrada.connect(anEnt);anSai=ctx.createAnalyser();anSai.fftSize=4096;motor.fim.connect(anSai);esAplica();if(irPend){motor.setIR(await ctx.decodeAudioData(irPend.slice(0)));motor.aplica(S)}mudou();laco()}
   if(ctx.state!=='running')await ctx.resume();
 }
 function para(){try{fonte?.stop?.()}catch{}fonte?.disconnect();fonte=null;fluxo?.getTracks().forEach(t=>{t.onended=null;t.stop()});fluxo=null;tocando=null;entGuit=null;sessaoSom('playback');trava?.release?.().catch(()=>{});trava=null;estado()}
 function estado(){const g=tocando==='guitarra',e=tocando==='exemplo';$('ligar').setAttribute('aria-pressed',g);$('ligar').textContent=g?'Desligar guitarra':'Ligar guitarra';$('exemplo').setAttribute('aria-pressed',e);$('exemplo').textContent=e?'Parar exemplo':'Ouvir exemplo';$('amp').classList.toggle('ligado',!!tocando);if(!g)$('atraso').textContent=''}
 const gravs={};let vezEx=0;
-let exT0=0,minhaGrav=null;
+let anSai=null,exT0=0,minhaGrav=null;
 async function carregaMinha(){if(minhaGrav)return minhaGrav;const d=await banco(b=>b.get('grav'));if(!d)return null;try{await acorda();minhaGrav=await ctx.decodeAudioData(d.slice(0))}catch{}return minhaGrav}
 function fazStratoBuf(){const k=S.riff+'|'+S.bpm+'|'+ctx.sampleRate;if(!gravs[k]){for(const q in gravs)if(q.startsWith(S.riff+'|'))delete gravs[q];const r=fazStrato(ctx.sampleRate,S.riff,S.bpm),b=ctx.createBuffer(1,r.n,ctx.sampleRate);b.copyToChannel(r.x,0);gravs[k]=b}return gravs[k]}
 async function tocaExemplo(){para();const v=++vezEx;await acorda();let b;
@@ -1104,7 +1130,7 @@ function pintaPalco(){
   txt($('pl-nota'),afina?$('nota').textContent+' '+$('cents').textContent:'');$('pl-afina').setAttribute('aria-pressed',afina);if(document.activeElement!==$('pl-vol'))$('pl-vol').value=S.volume;
   txt($('pl-gravar'),$('gravar').disabled?$('loopTxt').textContent:$('gravar').textContent);$('pl-gravar').disabled=$('gravar').disabled;txt($('pl-cala'),$('cala').textContent);
   for(const i of ['desfaz','cala','limpa'])$('pl-'+i).disabled=$(i).disabled;if(plConf&&Date.now()-plConf>3000)plConf=0;txt($('pl-limpa'),plConf?'Tocar de novo':'Limpar')}
-function abrePalco(){$('palco').hidden=false;document.documentElement.classList.add('no-palco');pintaPalco();clearInterval(plTm);plTm=setInterval(pintaPalco,100)}
+function abrePalco(){if(es.antes)esModo('sai',true);$('palco').hidden=false;document.documentElement.classList.add('no-palco');pintaPalco();clearInterval(plTm);plTm=setInterval(pintaPalco,100)}
 function fechaPalco(){fechaPainel();clearInterval(plTm);$('palco').hidden=true;document.documentElement.classList.remove('no-palco');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 async function telaCheia(){try{await document.documentElement.requestFullscreen?.();if(innerWidth<700)await screen.orientation?.lock?.('landscape')}catch{}}
 function ligaPalco(){
@@ -1121,6 +1147,7 @@ function ligaPalco(){
 const TUT=[
   [null,'Bem-vindo à pedaleira','Em poucos passos você aprende o principal. Pode tocar nos botões destacados enquanto lê. Comece com o volume baixo.'],
   ['exemplo','Ouça sem ligar nada','Toque em Ouvir exemplo. Uma guitarra começa a tocar e você testa os sons com ela. Toque de novo para parar.'],
+  ['btES','Ouça o que entra e o que sai','Em Entra e sai, uma guitarra gravada sem efeito toca de dois jeitos: como sai do cabo e como fica depois dos pedais e do amplificador. É o mesmo caminho que a sua guitarra vai fazer.'],
   ['preset','Troque o timbre','Cada timbre já vem com pedais e amplificador combinados. Use as setas ‹ e › e ouça a diferença.'],
   ['p-od','Ligue um pedal','Toque no botão grande de baixo para ligar e desligar. Luz acesa é pedal ligado. Para mudar o som, arraste os botões redondos: para cima aumenta, para baixo diminui.'],
   ['amp','Escolha o amplificador','Ele muda bastante o som. Troque pelas setas ou pelo nome, e gire os botões do mesmo jeito que nos pedais.'],
@@ -1171,7 +1198,7 @@ function pintaEscola(){const id=esc.id,on=id&&S.ped[id].on;$('escLista').querySe
   $('escAB').textContent=id?(on?'Desligar e comparar':'Ligar o pedal'):'Com e sem pedal'}
 /* drives soam como no palco: na frente de um valvulado no limite (captura Dumble), não do JC-120 transistorizado */
 function baseLimpa(id){const drv=['fuzz','od','dist','boost'].includes(id);S.amp=drv?{id:'r_dumble',k:{...padrao(AMPK),ganho:2.5}}:{id:'r_jc',k:{...padrao(AMPK),ganho:4.5}};S.cab=drv?{id:'celestion',mic:3}:{id:'eminence',mic:2};S.soa='original';S.gate=0;for(const p in PEDAIS)S.ped[p].on=false}
-function abreEscola(){if(!esc.antes)esc.antes=copia({preset:S.preset,soa:S.soa,amp:S.amp,cab:S.cab,gate:S.gate,ped:S.ped,ordem:S.ordem,riff:S.riff});baseLimpa();esc.id=null;S.preset='escola';
+function abreEscola(){if(es.antes)fechaES(true);if(!esc.antes)esc.antes=copia({preset:S.preset,soa:S.soa,amp:S.amp,cab:S.cab,gate:S.gate,ped:S.ped,ordem:S.ordem,riff:S.riff});baseLimpa();esc.id=null;S.preset='escola';
   $('escola').hidden=false;$('btEscola').setAttribute('aria-expanded',true);mudou();desenha();pintaEscola();$('escola').scrollIntoView({block:'nearest'})}
 function escolhe(id){const [riff,faz,ouca,k,sinc='0']=ESCOLA[id],P=PEDAIS[id];baseLimpa(id);S.preset='escola';esc.id=id;S.ped[id]={on:true,sinc,k:{...padrao(P.k),...k}};
   const troca=S.riff!==riff;S.riff=riff;noventa();mudou();desenha();txt($('escNome'),P.nome+', '+P.tipo.toLowerCase());txt($('escFaz'),faz);txt($('escOuca'),'Ouça: '+ouca);pintaEscola();
@@ -1179,6 +1206,37 @@ function escolhe(id){const [riff,faz,ouca,k,sinc='0']=ESCOLA[id],P=PEDAIS[id];ba
 function fechaEscola(volta){clearInterval(esc.tm);$('escAuto').checked=false;if(volta&&esc.antes)Object.assign(S,esc.antes);esc.antes=null;esc.id=null;$('escola').hidden=true;$('btEscola').setAttribute('aria-expanded',false);mudou();desenha()}
 function autoAB(){clearInterval(esc.tm);if(!$('escAuto').checked)return;if(!tocando)tocaExemplo();esc.t0=ctx?ctx.currentTime:0;
   esc.tm=setInterval(()=>{if(!esc.id||!tocando||!ctx)return;const c=tempoS()*8,t=ctx.currentTime+.03-(tocando==='exemplo'?exT0:esc.t0);if(t<0)return;const quer=Math.floor(t/c)%2===0;if(S.ped[esc.id].on!==quer)pisa(esc.id)},50)}
+
+/* ============ ENTRA E SAI ============ */
+/* a mesma gravação crua, ouvida antes e depois da pedaleira. [nome, gravação, timbre, andamento, ganho da crua e da pronta em dB, medidos para as duas ficarem com o mesmo volume] */
+const DEMOS=[
+  ['Limpo','g-limpo','Limpo cristalino',88,16,-6],
+  ['Rock','g-rock','Crunch na estrada',147,13.5,-1.5],
+  ['Pesado','g-poppunk','Parede pesada',82,14,-2],
+  ['Ambiente','g-ambiente','Delay de estádio',127,13.5,-.5],
+  ['Solo','g-solo','Solo que canta',94,18,-7]];
+const es={n:-1,modo:'sai',antes:null,tm:0,t0:0};
+function esAplica(){const g=tocando==='guitarra'||es.n<0?null:DEMOS[es.n];motor?.ouveSeco(es.antes&&es.modo==='entra'?db(g?g[4]:12):0,es.antes&&g?db(g[5]):1)}
+function esModo(m,manual){es.modo=m;if(manual)$('esAuto').checked=false;esAplica();pintaES()}
+function pintaES(){const seco=es.modo==='entra',v=$('esVia');$('esLista').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===es.n));
+  const on=es.n>=0||tocando==='guitarra';$('esEntra').disabled=$('esSaida').disabled=!on;$('esEntra').setAttribute('aria-pressed',on&&seco);$('esSaida').setAttribute('aria-pressed',on&&!seco);
+  const nomes=l=>l.filter(x=>S.ped[x].on).map(x=>PEDAIS[x].nome),meio=[...nomes(S.ordem.pre),AMPS[S.amp.id].nome,...nomes(S.ordem.pos)],tudo=['Guitarra',...meio,...(S.cab.id==='off'?[]:['Caixa']),'Seu fone'],k=tudo.join('|')+seco;
+  if(v.dataset.k!==k){v.dataset.k=k;v.replaceChildren(...tudo.flatMap((x,i)=>{const li=document.createElement('li');li.textContent=x;if(seco&&i&&i<tudo.length-1)li.className='fora';if(!i)return[li];const s=document.createElement('i');s.textContent='→';s.setAttribute('aria-hidden','true');return[s,li]}))}}
+function esOnda(id,an,vivo){const c=$(id),g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);g.fillStyle=getComputedStyle(c).color;if(!an||!vivo){g.fillRect(0,H/2,W,1);return}
+  const x=esOnda.b??=new Float32Array(4096);an.getFloatTimeDomainData(x);const n=60,q=Math.floor(4096/n);for(let i=0;i<n;i++){let p=0;for(let j=i*q;j<(i+1)*q;j++)p=Math.max(p,Math.abs(x[j]));const h=Math.max(1,Math.min(1,Math.sqrt(p))*H);g.fillRect(i*W/n,(H-h)/2,W/n-2,h)}}
+function esPasso(){const vivo=!!tocando&&!!ctx;esOnda('esOnda0',anEnt,vivo);esOnda('esOnda1',anSai,vivo);
+  if(es.som!==tocando){es.som=tocando;tocando==='guitarra'?esModo('sai'):esAplica()}
+  if(tocando==='exemplo'&&vivo&&$('esAuto').checked&&es.n>=0&&$('palco').hidden){const t=ctx.currentTime-es.t0,m=Math.floor(Math.max(0,t)/5)%2?'sai':'entra';if(m!==es.modo)esModo(m)}pintaES()}
+function esToca(i){const [,riff,nome,bpm]=DEMOS[i],f=FABRICA.findIndex(x=>x.nome===nome);es.n=i;es.modo='entra';if(!loop.L)S.bpm=bpm;S.riff=riff;carrega('f'+f);$('esAuto').checked=true;
+  const v=tocaExemplo();es.t0=ctx?ctx.currentTime:0;esAplica();pintaES();v.then(()=>{if(es.n===i&&tocando==='exemplo')es.t0=exT0})}
+function abreES(){if(!$('escola').hidden)fechaEscola(true);if(!es.antes)es.antes=copia({preset:S.preset,soa:S.soa,amp:S.amp,cab:S.cab,gate:S.gate,ped:S.ped,ordem:S.ordem,riff:S.riff,bpm:S.bpm});
+  es.n=-1;es.modo='sai';$('entraSai').hidden=false;$('btES').setAttribute('aria-expanded',true);clearInterval(es.tm);es.tm=setInterval(esPasso,90);pintaES();$('entraSai').scrollIntoView({block:'nearest'})}
+function fechaES(volta){clearInterval(es.tm);const a=es.antes,demo=es.n>=0;es.antes=null;es.n=-1;es.modo='sai';esAplica();$('entraSai').hidden=true;$('btES').setAttribute('aria-expanded',false);
+  if(a&&demo){if(tocando==='exemplo')para();if(loop.L)a.bpm=S.bpm;Object.assign(S,volta?a:{riff:a.riff,bpm:a.bpm})}mudou();desenha()}
+function ligaES(){$('esLista').replaceChildren(...DEMOS.map(([n],i)=>{const b=document.createElement('button');b.style.setProperty('--cor',['#6fc3df','#e2574c','#8c8c8c','#8f7be0','#e8a33d'][i]);b.textContent=n;b.onclick=()=>esToca(i);return b}));
+  $('btES').onclick=()=>es.antes?fechaES(true):abreES();$('esSair').onclick=()=>fechaES(true);$('esFica').onclick=()=>fechaES(false);
+  $('esAuto').onchange=()=>{if($('esAuto').checked&&ctx)es.t0=ctx.currentTime-(es.modo==='sai'?5:0)};
+  const ouve=m=>()=>{esModo(m,true);if(!tocando&&es.n>=0)tocaExemplo()};$('esEntra').onclick=ouve('entra');$('esSaida').onclick=ouve('sai')}
 
 /* ============ LEVAR TIMBRES ============ */
 const codigo=()=>JSON.stringify({app:'Vitor Pedalboard',v:1,timbres:meus.map(({nome,s})=>({nome,s}))});
@@ -1210,7 +1268,7 @@ function ligaExtras(){
 }
 function inicia(d){S=valida(funde(inicial(),d?.S||le('-atual',null)));
   /* 25/12/2026: o exemplo inicial passou a ser o Dedilhado gravado (aprovado); troca uma vez quem ainda estava na Strato sintetizada */
-  if(!le('-exemploGravado',false)){if(S.riff==='st-dedilhado'){S.riff='s-dedilhado';S.bpm=90}grava('-exemploGravado',true)}if(S.cab.id==='ir')S.cab.id='412';desenha();liga();ligaExtras();pintaLoop();ligaPalco();ligaTutorial();window.claude?.hot?.snapshot?.(()=>({S}))}
+  if(!le('-exemploGravado',false)){if(S.riff==='st-dedilhado'){S.riff='s-dedilhado';S.bpm=90}grava('-exemploGravado',true)}if(S.cab.id==='ir')S.cab.id='412';desenha();liga();ligaExtras();ligaES();pintaLoop();ligaPalco();ligaTutorial();window.claude?.hot?.snapshot?.(()=>({S}))}
 window.claude?.hot?.ready?window.claude.hot.ready(inicia):inicia(window.claude?.hot?.data);
 </script>
 </body>
