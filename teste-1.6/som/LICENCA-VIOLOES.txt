@@ -1,0 +1,4 @@
+corpo-aco.wav e corpo-nylon.wav são filtros calculados (não contêm notas gravadas), medidos comparando nota por nota:
+- Violão de aço: FluidR3 GM, Frank Wen, via gleitz/midi-js-soundfonts (CC BY 3.0).
+- Violão de nylon: Spanish classical guitar, FreePats, roberto@zenvoid.org (CC0 1.0).
+- Guitarras elétricas: Black and Green Guitars, Karoryfer Samples (CC0 1.0).
